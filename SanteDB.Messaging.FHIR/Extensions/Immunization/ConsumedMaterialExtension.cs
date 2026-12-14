@@ -36,6 +36,9 @@ namespace SanteDB.Messaging.FHIR.Extensions.Immunization
         // consumed quantity
         private readonly string ConsumedQuantityExtensionUrl = $"{FhirConstants.SanteDBProfile}/extensions/consumed-material#consumed-quantity";
 
+        // consumed quantity
+        private readonly string ConsumedMaterialExtensionUrl = $"{FhirConstants.SanteDBProfile}/extensions/consumed-material#consumed-material";
+
         /// <inheritdoc/>
         public virtual Uri Uri => new Uri($"{FhirConstants.SanteDBProfile}/extensions/immunization-consumed-material");
 
@@ -46,7 +49,7 @@ namespace SanteDB.Messaging.FHIR.Extensions.Immunization
         public virtual ResourceType? AppliesTo => ResourceType.Immunization;
 
         /// <inhertidoc/>
-        public FHIRAllTypes ValueType => FHIRAllTypes.Reference;
+        public FHIRAllTypes ValueType => FHIRAllTypes.Extension;
         
         /// <inheritdic/>
         public bool IsModifier => false;
@@ -60,10 +63,11 @@ namespace SanteDB.Messaging.FHIR.Extensions.Immunization
 
                 foreach (var prod in adm.Participations.Where(p => p.ParticipationRoleKey == ActParticipationKeys.Consumable))
                 {
-                    yield return new Extension(Uri.ToString(), DataTypeConverter.CreateNonVersionedReference<Hl7.Fhir.Model.Medication>(prod.LoadProperty(o => o.PlayerEntity)))
+                    yield return new Extension(Uri.ToString(), null)
                     {
                         Extension = new List<Extension>()
                         {
+                            new Extension(ConsumedMaterialExtensionUrl,  DataTypeConverter.CreateNonVersionedReference<Hl7.Fhir.Model.Medication>(prod.LoadProperty(o => o.PlayerEntity))),
                             new Extension(ConsumedQuantityExtensionUrl, new FhirDecimal(prod.Quantity))
                         }
                     };
@@ -75,10 +79,11 @@ namespace SanteDB.Messaging.FHIR.Extensions.Immunization
         public bool Parse(Extension fhirExtension, IdentifiedData modelObject)
         {
             if (modelObject is SubstanceAdministration sbadm &&
-                fhirExtension.Value is ResourceReference rr)
+                fhirExtension.Value == null &&
+                fhirExtension.Extension.Find(o => o.Url == this.ConsumedMaterialExtensionUrl)?.Value is ResourceReference rr)
             {
                 var resolved = DataTypeConverter.ResolveEntity<ManufacturedMaterial>(rr, (Resource)fhirExtension.Annotation<Hl7.Fhir.Model.Immunization>() ?? fhirExtension.Annotation<Hl7.Fhir.Model.MedicationAdministration>());
-                if (resolved == null || resolved.DeterminerConceptKey == DeterminerKeys.Specific)
+                if (resolved == null || resolved.DeterminerConceptKey != DeterminerKeys.Specific)
                 {
                     return false;
                 }

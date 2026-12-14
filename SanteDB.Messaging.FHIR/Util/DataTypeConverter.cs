@@ -805,7 +805,7 @@ namespace SanteDB.Messaging.FHIR.Util
 
             // Add annotations
             retVal.Id = resource.Key.ToString();
-
+            
             // metadata
             retVal.Meta = new Meta()
             {
