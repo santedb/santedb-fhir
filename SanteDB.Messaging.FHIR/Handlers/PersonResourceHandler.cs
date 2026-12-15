@@ -3,6 +3,7 @@ using SanteDB.Core.Data;
 using SanteDB.Core.i18n;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -23,7 +24,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         ///<inheritdoc />
         public PersonResourceHandler(
             IRepositoryService<Core.Model.Entities.Person> repository,
-            ILocalizationService localizationService) : base(repository, localizationService)
+            ILocalizationService localizationService,
+            IPolicyEnforcementService pepService) : base(repository, localizationService, pepService)
         {
         }
 

@@ -27,6 +27,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Model.Roles;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -63,8 +64,9 @@ namespace SanteDB.Messaging.FHIR.Handlers
             ILocalizationService localizationService,
             IConceptRepositoryService conceptRepository,
             IRepositoryService<Act> actRepository,
-            IRepositoryService<ActRelationship> actRelationshipRepository)
-            : base(repository, localizationService)
+            IRepositoryService<ActRelationship> actRelationshipRepository,
+            IPolicyEnforcementService pepService)
+            : base(repository, localizationService, pepService)
         {
             m_AllergyTypes = conceptRepository.Find(o => o.ConceptSets.Any(cs => cs.Mnemonic == "AllergyIntoleranceCode")).Select(o => o.Key.Value).ToList();
             m_ActRepository = actRepository;

@@ -2007,7 +2007,7 @@ namespace SanteDB.Messaging.FHIR.Util
 
                     retVal = new EntityTelecomAddress()
                     {
-                        IETFValue = fhirTelecom.Value,
+                        Value = fhirTelecom.Value,
                         AddressUseKey = ToConcept(useMnemonic, "http://hl7.org/fhir/contact-point-use")?.Key,
                         TypeConceptKey = registeredScheme.Key,
                         ExternalKey = m_configuration?.PersistElementId == true ? fhirTelecom.ElementId : null

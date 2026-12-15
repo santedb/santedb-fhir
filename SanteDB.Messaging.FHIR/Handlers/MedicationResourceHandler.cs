@@ -22,6 +22,7 @@ using Hl7.Fhir.Model;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -44,7 +45,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// </summary>
         /// <param name="repositoryService">The repository service.</param>
         /// <param name="localizationService">The localization service.</param>
-        public MedicationResourceHandler(IRepositoryService<ManufacturedMaterial> repositoryService, IRepositoryService<EntityRelationship> entityRelationshipRepository, ILocalizationService localizationService) : base(repositoryService, localizationService)
+        public MedicationResourceHandler(IRepositoryService<ManufacturedMaterial> repositoryService, IRepositoryService<EntityRelationship> entityRelationshipRepository, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repositoryService, localizationService, pepService)
         {
             this.m_entityRelationshipRepository = entityRelationshipRepository;
         }

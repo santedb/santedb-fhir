@@ -28,6 +28,7 @@ using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Model.Roles;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -51,7 +52,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Adverse event repo
         /// </summary>
-        public AdverseEventResourceHandler(IRepositoryService<Act> repo, IRepositoryService<ActRelationship> relationshipService, IConceptRepositoryService conceptRepositoryService, ILocalizationService localizationService) : base(repo, localizationService)
+        public AdverseEventResourceHandler(IRepositoryService<Act> repo, IRepositoryService<ActRelationship> relationshipService, IConceptRepositoryService conceptRepositoryService, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_adverseEventTypes = conceptRepositoryService.ExpandConceptSet(ConceptSetKeys.AdverseEventActs).Select(o => o.Key).ToArray();
             this.m_relationshipService = relationshipService;

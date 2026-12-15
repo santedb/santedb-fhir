@@ -32,6 +32,7 @@ using SanteDB.Core.Model;
 using SanteDB.Core.Model.Interfaces;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
 using SanteDB.Messaging.FHIR.Util;
@@ -121,13 +122,15 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// The localization service.
         /// </summary>
         protected readonly ILocalizationService m_localizationService;
+        private readonly IPolicyEnforcementService m_pepService;
 
         /// <summary>
-		/// Creates the resource handler
-		/// </summary>
-        public ResourceHandlerBase(ILocalizationService localizationService)
+        /// Creates the resource handler
+        /// </summary>
+        public ResourceHandlerBase(ILocalizationService localizationService, IPolicyEnforcementService pepService)
         {
             this.m_localizationService = localizationService;
+            this.m_pepService = pepService;
             // Get the string name of the resource
             var typeAttribute = typeof(TFhirResource).GetCustomAttribute<FhirTypeAttribute>();
             if (typeAttribute == null || !typeAttribute.IsResource || !Enum.TryParse<ResourceType>(typeAttribute.Name, out ResourceType resourceType))
@@ -172,6 +175,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <exception cref="ArgumentException">When the resource is not the correct type</exception>
         public virtual Resource Create(Resource resource, TransactionMode mode)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
             this.m_traceSource.TraceInfo("Creating resource {0} ({1})", this.ResourceType, resource);
 
             if (resource == null)
@@ -217,6 +221,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <exception cref="System.ArgumentNullException">The identifier is not available or is in the incorrect format</exception>
         public Resource Delete(string id, TransactionMode mode)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
+
             if (String.IsNullOrEmpty(id))
             {
                 this.m_traceSource.TraceError($"Argument {nameof(id)} is null or empty");
@@ -310,6 +316,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <exception cref="System.ArgumentNullException">Parameters have not been passed</exception>
         public virtual Bundle Query(System.Collections.Specialized.NameValueCollection parameters)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
+
             if (parameters == null)
             {
                 this.m_traceSource.TraceError($"Argument {nameof(parameters)} null or empty");
@@ -392,6 +400,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <exception cref="System.Collections.Generic.KeyNotFoundException">The specified object could not be found</exception>
         public Resource Read(string id, string versionId)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
+
             if (String.IsNullOrEmpty(id))
             {
                 this.m_traceSource.TraceError($"Argument {nameof(id)} null or empty");
@@ -447,6 +457,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <exception cref="System.Collections.Generic.KeyNotFoundException">The specified resource could not be found</exception>
         public Resource Update(string id, Resource resource, TransactionMode mode)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
+
             this.m_traceSource.TraceInfo("Updating resource {0}/{1} ({2})", this.ResourceType, id, resource);
 
             if (resource == null)
@@ -574,6 +586,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <param name="id">The identifier of the object to read history for</param>
         public Bundle History(string id)
         {
+            this.m_pepService.Demand(PermissionPolicyIdentifiers.AccessFhirApi);
+
             if (String.IsNullOrEmpty(id))
             {
                 this.m_traceSource.TraceError($"Argument {nameof(id)} null or empty");
