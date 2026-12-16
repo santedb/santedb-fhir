@@ -118,6 +118,22 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 CapabilityStatement.TypeRestfulInteraction.SearchType
             }.Select(o => new CapabilityStatement.ResourceInteractionComponent() { Code = o });
 
+        /// <inheritdoc/>
+        public override StructureDefinition GetStructureDefinition()
+        {
+            var retVal = base.GetStructureDefinition();
+
+            retVal.ConstrainField("relationship")
+                .WithMinOccurs(1)
+                .WithMaxOccurs("1")
+                .WithValueSetBinding("http://terminology.hl7.org/CodeSystem/v2-0131", BindingStrength.Preferred)
+                .WithDefinition("Must be drawn from the subset of relationship codes which indicate familial relation");
+            retVal.ConstrainField("patient")
+                .WithDefinition("Must be a patient registered on this CDR");
+
+            return retVal;
+        }
+
         /// <summary>
         /// Get reverse includes
         /// </summary>

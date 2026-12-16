@@ -474,7 +474,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 .Mapping<SubstanceAdministration>(o => o.Protocols.FirstOrDefault().Protocol.Name);
             retVal.ConstrainField("protocolApplied.doseNumber[x]")
                 .WithDefinition("Must be a recognized step ID")
-                .WithType(FHIRAllTypes.DateTime)
+                .WithType(FHIRAllTypes.Integer)
                 .Mapping<SubstanceAdministration>(o => o.SequenceId)
                 .Mapping<SubstanceAdministration>(o => o.Protocols.First().Sequence);
 

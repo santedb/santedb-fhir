@@ -89,7 +89,7 @@ namespace SanteDB.Messaging.FHIR.Extensions.Patient
                     yield return new Extension(this.Uri.ToString(), DataTypeConverter.ToFhirDateTime((DateTime)btExtension.ExtensionValue));
                 }
                 // Attempt to find the birth registration event
-                else if (this.m_dateObsPersistence == null)
+                else if (this.m_dateObsPersistence != null)
                 {
                     var btObs = this.m_dateObsPersistence.Query(o => o.TypeConceptKey == BIRTHTIME_OBSERVATION_GUID && o.Participations.Where(p => p.ParticipationRoleKey == ActParticipationKeys.RecordTarget).Any(p => p.PlayerEntityKey == person.Key) && o.StatusConceptKey == StatusKeys.Completed && o.IsNegated == false, AuthenticationContext.SystemPrincipal).OrderByDescending(o => o.CreationTime).FirstOrDefault();
                     if (btObs != null)

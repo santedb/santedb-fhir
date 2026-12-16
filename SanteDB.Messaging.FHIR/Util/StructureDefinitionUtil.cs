@@ -381,7 +381,7 @@ namespace SanteDB.Messaging.FHIR.Util
          
             me.ConstrainField("identifier.type")
                 .WithDefinition("The type of identifier - maps to identifier type")
-                .WithBinding("http://hl7.org/fhir/ValueSet/identifier-type", BindingStrength.Extensible)
+                .WithValueSetBinding("http://hl7.org/fhir/ValueSet/identifier-type", BindingStrength.Extensible)
                 .Mapping<THasIdentifiers>(o => o.Identifiers.FirstOrDefault().IdentifierType);
 
             me.ConstrainField("identifier.period")
@@ -564,7 +564,7 @@ namespace SanteDB.Messaging.FHIR.Util
             return me;
         }
 
-        public static ElementDefinition WithBinding(this ElementDefinition me, string valueSetBinding, BindingStrength strength)
+        public static ElementDefinition WithValueSetBinding(this ElementDefinition me, string valueSetBinding, BindingStrength strength)
         {
             me.Binding = me.Binding ?? new ElementDefinition.ElementDefinitionBindingComponent();
             me.Binding.ValueSet = valueSetBinding;
