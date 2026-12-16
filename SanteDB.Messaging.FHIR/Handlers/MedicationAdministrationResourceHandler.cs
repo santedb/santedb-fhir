@@ -26,6 +26,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
 using SanteDB.Messaging.FHIR.Util;
@@ -57,7 +58,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         public MedicationAdministrationResourceHandler(IRepositoryService<SubstanceAdministration> repo, 
             ILocalizationService localizationService, 
             IRepositoryService<EntityRelationship> entityRelationshipPersistence, 
-            IRepositoryService<ActRelationship> actRelationshipPersistence) : base(repo, localizationService)
+            IRepositoryService<ActRelationship> actRelationshipPersistence,
+            IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_entityRelationshipPersistence = entityRelationshipPersistence;
             this.m_actRelationshipPersistence = actRelationshipPersistence;

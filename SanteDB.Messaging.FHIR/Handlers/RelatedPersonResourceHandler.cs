@@ -30,6 +30,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Annotation;
 using SanteDB.Messaging.FHIR.Exceptions;
@@ -77,7 +78,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
             IRepositoryService<EntityRelationship> repo,
             IRepositoryService<Concept> conceptRepository,
             ILocalizationService localizationService,
-            IDataManagementPattern dataManagementPattern = null) : base(repo, localizationService)
+            IPolicyEnforcementService pepService,
+            IDataManagementPattern dataManagementPattern = null) : base(repo, localizationService, pepService)
         {
             this.m_relatedPersons = conceptRepository.Find(x => x.ConceptSets.Any(c => c.Key == FAMILY_MEMBER_CONCEPT_SET)).Select(c => c.Key.Value).ToList();
             this.m_patientRepository = patientRepository;

@@ -25,6 +25,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Model.Roles;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -50,7 +51,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create a new resource handler
         /// </summary>
-        public PractitionerResourceHandler(IRepositoryService<Core.Model.Entities.Person> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        public PractitionerResourceHandler(IRepositoryService<Core.Model.Entities.Person> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
 
         }

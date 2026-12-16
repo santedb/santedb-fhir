@@ -23,6 +23,7 @@ using SanteDB.Core.Diagnostics;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -42,7 +43,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create a new resource handler
         /// </summary>
-        public OrganizationResourceHandler(IRepositoryService<SanteDB.Core.Model.Entities.Organization> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        public OrganizationResourceHandler(IRepositoryService<SanteDB.Core.Model.Entities.Organization> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
         }
 

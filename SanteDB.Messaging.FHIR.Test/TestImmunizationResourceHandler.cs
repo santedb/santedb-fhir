@@ -21,6 +21,7 @@ using NUnit.Framework;
 using SanteDB.Core;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
 using SanteDB.Messaging.FHIR.Handlers;
@@ -276,7 +277,7 @@ namespace SanteDB.Messaging.FHIR.Test
             var randomGuidKey = Guid.NewGuid();
 
             var localizationService = ApplicationServiceContext.Current.GetService<ILocalizationService>();
-            var immunizationResourceHandler = new ImmunizationResourceHandler(m_substanceAdministrationRepositoryService, localizationService, ApplicationServiceContext.Current.GetService<IRepositoryService<Material>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ManufacturedMaterial>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ActRelationship>>());
+            var immunizationResourceHandler = new ImmunizationResourceHandler(m_substanceAdministrationRepositoryService, localizationService, ApplicationServiceContext.Current.GetService<IRepositoryService<Material>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ManufacturedMaterial>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ActRelationship>>(), ApplicationServiceContext.Current.GetService<IPolicyEnforcementService>());
 
             //check to ensure immunization instance can be mapped
             var result = immunizationResourceHandler.CanMapObject(new Immunization());
@@ -317,7 +318,7 @@ namespace SanteDB.Messaging.FHIR.Test
         public void TestGetInteractions()
         {
             var localizationService = ApplicationServiceContext.Current.GetService<ILocalizationService>();
-            var immunizationResourceHandler = new ImmunizationResourceHandler(m_substanceAdministrationRepositoryService, localizationService, ApplicationServiceContext.Current.GetService<IRepositoryService<Material>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ManufacturedMaterial>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ActRelationship>>());
+            var immunizationResourceHandler = new ImmunizationResourceHandler(m_substanceAdministrationRepositoryService, localizationService, ApplicationServiceContext.Current.GetService<IRepositoryService<Material>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ManufacturedMaterial>>(), ApplicationServiceContext.Current.GetService<IRepositoryService<ActRelationship>>(), ApplicationServiceContext.Current.GetService<IPolicyEnforcementService>());
             var methodInfo = typeof(ImmunizationResourceHandler).GetMethod("GetInteractions", BindingFlags.Instance | BindingFlags.NonPublic);
             var interactions = methodInfo.Invoke(immunizationResourceHandler, null);
 

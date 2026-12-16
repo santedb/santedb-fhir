@@ -30,6 +30,7 @@ using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Annotation;
 using SanteDB.Messaging.FHIR.Exceptions;
@@ -61,7 +62,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Resource handler subscription
         /// </summary>
-        public PatientResourceHandler(IRepositoryService<Core.Model.Roles.Patient> repo, IRepositoryService<EntityRelationship> entityRelationshipRepository, IRepositoryService<Core.Model.Entities.Person> personRepository, IRepositoryService<Concept> conceptRepository, ILocalizationService localizationService, IAdhocCacheService adhocCacheService = null) : base(repo, localizationService)
+        public PatientResourceHandler(IRepositoryService<Core.Model.Roles.Patient> repo, IRepositoryService<EntityRelationship> entityRelationshipRepository, IRepositoryService<Core.Model.Entities.Person> personRepository, IRepositoryService<Concept> conceptRepository, ILocalizationService localizationService, IPolicyEnforcementService pepService, IAdhocCacheService adhocCacheService = null) : base(repo, localizationService, pepService)
         {
             this.m_EntityRelationshipRepository = entityRelationshipRepository;
             this.m_AdhocCacheService = adhocCacheService;

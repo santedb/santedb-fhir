@@ -1,5 +1,6 @@
 ﻿using Hl7.Fhir.Model;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -26,7 +27,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         public CodeSystemResourceHandler(IConceptRepositoryService conceptRepository,
             IRepositoryService<SanteDB.Core.Model.DataTypes.ReferenceTerm> referenceTermRepository,
             IRepositoryService<Core.Model.DataTypes.CodeSystem> repository,
-            ILocalizationService localizationService) : base(repository, localizationService)
+            ILocalizationService localizationService, 
+            IPolicyEnforcementService pepService) : base(repository, localizationService, pepService)
         {
             this.m_conceptRepository = conceptRepository;
             this.m_referenceTermRepository = referenceTermRepository;

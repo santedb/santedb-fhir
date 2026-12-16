@@ -26,6 +26,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Interfaces;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Rest.Common.Attributes;
 using System;
@@ -54,7 +55,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// CTOR
         /// </summary>
-        public RepositoryResourceHandlerBase(IRepositoryService<TModel> repository, ILocalizationService localizationService) : base(localizationService)
+        public RepositoryResourceHandlerBase(IRepositoryService<TModel> repository, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(localizationService, pepService)
         {
             this.m_repository = repository;
             this.m_bundleRepository = ApplicationServiceContext.Current.GetService<IRepositoryService<Core.Model.Collection.Bundle>>();
