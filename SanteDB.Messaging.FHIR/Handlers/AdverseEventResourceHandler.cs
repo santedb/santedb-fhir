@@ -77,6 +77,10 @@ namespace SanteDB.Messaging.FHIR.Handlers
         {
             return new[]
             {
+#if DEBUG
+                TypeRestfulInteraction.Create,
+                TypeRestfulInteraction.Update,
+#endif
                 TypeRestfulInteraction.HistoryInstance,
                 TypeRestfulInteraction.Read,
                 TypeRestfulInteraction.SearchType,
@@ -122,7 +126,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
             }
 
             retVal.DateElement = new FhirDateTime((model.StartTime ?? model.ActTime).GetValueOrDefault());
-            retVal.DetectedElement = new FhirDateTime(subject.ActTime.GetValueOrDefault());
+            retVal.DetectedElement = new FhirDateTime(model.StartTime.GetValueOrDefault());
             retVal.RecordedDateElement = new FhirDateTime(model.CreationTime);
             var subjectrelationships = subject.LoadCollection(s => s.Relationships);
 
