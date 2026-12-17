@@ -120,6 +120,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
             // Birthdate
             retVal.BirthDateElement = DataTypeConverter.ToFhirDate(provider?.DateOfBirth ?? model.DateOfBirth);
 
+            retVal.GenderElement = DataTypeConverter.ToFhirCode<AdministrativeGender>(model.GenderConceptKey);
+
             var photo = (provider?.LoadProperty(o => o.Extensions) ?? model.LoadProperty(o => o.Extensions))?.FirstOrDefault(o => o.ExtensionTypeKey == ExtensionTypeKeys.JpegPhotoExtension);
             if (photo != null)
             {
@@ -180,6 +182,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
             // Organization
             retVal.Addresses = resource.Address.Select(DataTypeConverter.ToEntityAddress).ToList();
             retVal.Notes = DataTypeConverter.ToNote<EntityNote>(resource.Text);
+
 
             // TODO: Extensions
             retVal.Identifiers = resource.Identifier.Select(DataTypeConverter.ToEntityIdentifier).ToList();

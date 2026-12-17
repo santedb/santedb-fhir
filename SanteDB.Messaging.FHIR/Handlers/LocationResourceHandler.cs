@@ -124,7 +124,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 retVal.ManagingOrganization = DataTypeConverter.CreateNonVersionedReference<Hl7.Fhir.Model.Organization>(managingOrg.SourceEntityKey.Value);
             }
 
-
+            var services = model.LoadProperty(o => o.Services);
+            // TODO: Map the service schedule
             return retVal;
         }
 
