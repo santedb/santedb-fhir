@@ -21,6 +21,7 @@ using NUnit.Framework;
 using SanteDB.Core;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security;
 using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
@@ -381,20 +382,23 @@ namespace SanteDB.Messaging.FHIR.Test
         [Test]
         public void TestCreateImmunizationWithNonUUIDReference()
         {
-            var immunizationResourceHandler = FhirResourceHandlerUtil.GetResourceHandler(ResourceType.Immunization);
-            var immunization = new Immunization
+            using (AuthenticationContext.EnterSystemContext())
             {
-                Patient = new ResourceReference(Guid.NewGuid().ToString())
-            };
+                var immunizationResourceHandler = FhirResourceHandlerUtil.GetResourceHandler(ResourceType.Immunization);
+                var immunization = new Immunization
+                {
+                    Patient = new ResourceReference(Guid.NewGuid().ToString())
+                };
 
-            Assert.Throws<FhirException>(() => immunizationResourceHandler.Create(immunization, TransactionMode.Commit));
+                Assert.Throws<FhirException>(() => immunizationResourceHandler.Create(immunization, TransactionMode.Commit));
 
-            immunization = new Immunization()
-            {
-                Encounter = new ResourceReference(Guid.NewGuid().ToString())
-            };
+                immunization = new Immunization()
+                {
+                    Encounter = new ResourceReference(Guid.NewGuid().ToString())
+                };
 
-            Assert.Throws<FhirException>(() => immunizationResourceHandler.Create(immunization, TransactionMode.Commit));
+                Assert.Throws<FhirException>(() => immunizationResourceHandler.Create(immunization, TransactionMode.Commit));
+            }
         }
 
         /// <summary>

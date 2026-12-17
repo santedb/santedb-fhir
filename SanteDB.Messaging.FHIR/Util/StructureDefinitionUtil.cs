@@ -526,6 +526,19 @@ namespace SanteDB.Messaging.FHIR.Util
             return me;
         }
 
+        public static ElementDefinition WithType(this ElementDefinition me, FHIRAllTypes[] type, params ResourceType[] profileResources)
+        {
+            me.Type = type.Select(t => new ElementDefinition.TypeRefComponent()
+            {
+                Code = t.GetLiteral(),
+                TargetProfile = profileResources.Select(o => FhirResourceHandlerUtil.GetMappersFor(o)?.Any() == true ?
+                    $"{s_profileBase}/StructureDefinition/{EnumUtility.GetLiteral(o)}" :
+                    o.GetFhirClassMapping().Canonical)
+            }).ToList();
+            return me;
+        }
+
+
         /// <ineritdoc/>
         public static ElementDefinition WithExtension<TExtension>(this ElementDefinition me, TExtension extension)
             where TExtension : IFhirExtensionHandlerEx

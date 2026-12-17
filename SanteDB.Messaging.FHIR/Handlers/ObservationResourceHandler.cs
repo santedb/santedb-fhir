@@ -20,6 +20,7 @@
  */
 using DocumentFormat.OpenXml.Packaging;
 using Hl7.Fhir.Model;
+using Hl7.Fhir.Specification.Snapshot;
 using SanteDB.Core.Diagnostics;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Constants;
@@ -705,6 +706,65 @@ namespace SanteDB.Messaging.FHIR.Handlers
             throw new NotImplementedException(this.m_localizationService.GetString("error.type.NotImplementedException"));
         }
 
+        /// <inheritdoc/>
+        public override StructureDefinition GetStructureDefinition()
+        {
+            var retVal = base.GetStructureDefinition();
+
+            retVal.ConstrainField("value")
+                .WithType(new FHIRAllTypes[]
+                {
+                    FHIRAllTypes.DateTime,
+                    FHIRAllTypes.String,
+                    FHIRAllTypes.Boolean,
+                    FHIRAllTypes.CodeableConcept,
+                    FHIRAllTypes.Quantity,
+                    FHIRAllTypes.Url,
+                    FHIRAllTypes.Integer
+                })
+                .WithMinOccurs(1)
+                .WithMaxOccurs("1")
+                .WithDefinition("The type of value will dictate the type of observation registered in the SanteDB CDR (i.e. QuantityObservation, CodedObservation, TextObservation, DateObservation, UrlObservation, etc.)")
+                .Mapping<SanteDB.Core.Model.Acts.Observation>(o => o.ValueType);
+
+            retVal.ConstrainField("basedOn").NotSupported();
+            retVal.ConstrainField("partOf").NotSupported();
+
+            retVal.ConstrainField("category")
+                .WithDefinition("This value should not be supplied by sender, the iCDR will populate based on the `memberOf` relationship of the observation type")
+                .Mapping<Act>(o => o.TypeConcept.Relationships.Where(r => r.RelationshipType.Mnemonic == "MemberOf").FirstOrDefault().TargetConcept);
+
+            retVal.ConstrainField("focus").NotSupported();
+            retVal.ConstrainField("bodySite").NotSupported();
+            retVal.ConstrainField("method").NotSupported();
+            retVal.ConstrainField("specimen").NotSupported();
+            retVal.ConstrainField("device").NotSupported();
+            retVal.ConstrainField("referenceRange").NotSupported();
+            retVal.ConstrainField("hasMember").NotSupported();
+            retVal.ConstrainField("derivedFrom").NotSupported();
+
+            retVal.ConstrainField("component")
+                .WithDefinition("Will create a HasComponent relationship")
+                .Mapping<Act>(o => o.Relationships.Where(r => r.RelationshipType.Mnemonic == "HasComponent").FirstOrDefault().TargetAct);
+
+            retVal.ConstrainField("component.referenceRange").NotSupported();
+            retVal.ConstrainField("component.value")
+                .WithType(new FHIRAllTypes[]
+                {
+                    FHIRAllTypes.DateTime,
+                    FHIRAllTypes.String,
+                    FHIRAllTypes.Boolean,
+                    FHIRAllTypes.CodeableConcept,
+                    FHIRAllTypes.Quantity,
+                    FHIRAllTypes.Url,
+                    FHIRAllTypes.Integer
+                })
+                .WithMinOccurs(1)
+                .WithMaxOccurs("1")
+                .WithDefinition("The type of value will dictate the type of observation registered in the SanteDB CDR (i.e. QuantityObservation, CodedObservation, TextObservation, DateObservation, UrlObservation, etc.)");
+
+            return retVal;
+        }
 
     }
 }
