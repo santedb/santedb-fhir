@@ -24,6 +24,7 @@ using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -46,7 +47,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Initializes a new instance of the <see cref="ImmunizationRecommendationResourceHandler"/> class.
         /// </summary>
-        public ImmunizationRecommendationResourceHandler(IRepositoryService<SubstanceAdministration> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        public ImmunizationRecommendationResourceHandler(IRepositoryService<SubstanceAdministration> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
         }
 

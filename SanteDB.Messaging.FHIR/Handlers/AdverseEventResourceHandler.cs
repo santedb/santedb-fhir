@@ -28,6 +28,7 @@ using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Model.Roles;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -51,7 +52,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Adverse event repo
         /// </summary>
-        public AdverseEventResourceHandler(IRepositoryService<Act> repo, IRepositoryService<ActRelationship> relationshipService, IConceptRepositoryService conceptRepositoryService, ILocalizationService localizationService) : base(repo, localizationService)
+        public AdverseEventResourceHandler(IRepositoryService<Act> repo, IRepositoryService<ActRelationship> relationshipService, IConceptRepositoryService conceptRepositoryService, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_adverseEventTypes = conceptRepositoryService.ExpandConceptSet(ConceptSetKeys.AdverseEventActs).Select(o => o.Key).ToArray();
             this.m_relationshipService = relationshipService;
@@ -76,6 +77,10 @@ namespace SanteDB.Messaging.FHIR.Handlers
         {
             return new[]
             {
+#if DEBUG
+                TypeRestfulInteraction.Create,
+                TypeRestfulInteraction.Update,
+#endif
                 TypeRestfulInteraction.HistoryInstance,
                 TypeRestfulInteraction.Read,
                 TypeRestfulInteraction.SearchType,
@@ -121,7 +126,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
             }
 
             retVal.DateElement = new FhirDateTime((model.StartTime ?? model.ActTime).GetValueOrDefault());
-            retVal.DetectedElement = new FhirDateTime(subject.ActTime.GetValueOrDefault());
+            retVal.DetectedElement = new FhirDateTime(model.StartTime.GetValueOrDefault());
             retVal.RecordedDateElement = new FhirDateTime(model.CreationTime);
             var subjectrelationships = subject.LoadCollection(s => s.Relationships);
 

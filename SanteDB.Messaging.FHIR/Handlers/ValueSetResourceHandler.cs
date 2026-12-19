@@ -1,5 +1,6 @@
 ﻿using Hl7.Fhir.Model;
 using SanteDB.Core.Model.DataTypes;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -23,7 +24,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         public ValueSetResourceHandler(
             IConceptRepositoryService conceptRepository,
             IRepositoryService<ConceptSet> repository, 
-            ILocalizationService localizationService) : base(repository, localizationService)
+            ILocalizationService localizationService, 
+            IPolicyEnforcementService pepService) : base(repository, localizationService, pepService)
         {
             this.m_coneptRepository = conceptRepository;
         }

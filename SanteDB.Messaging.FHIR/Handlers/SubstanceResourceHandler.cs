@@ -25,6 +25,7 @@ using SanteDB.Core.Configuration;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
 using SanteDB.Messaging.FHIR.Util;
@@ -60,7 +61,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
         public SubstanceResourceHandler(IRepositoryService<Material> repo, 
             IRepositoryService<EntityRelationship> relationshipRepository, 
             IConceptRepositoryService conceptRepository,
-            ILocalizationService localizationService) : base(repo, localizationService)
+            ILocalizationService localizationService,
+            IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_conceptRepository = conceptRepository;
             this.m_relationshipRepository = relationshipRepository;

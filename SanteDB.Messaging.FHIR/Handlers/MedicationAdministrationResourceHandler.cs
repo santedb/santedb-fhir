@@ -19,6 +19,7 @@
  * Date: 2023-6-21
  */
 using Hl7.Fhir.Model;
+using Hl7.Fhir.Specification.Snapshot;
 using SanteDB.Core;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Constants;
@@ -26,6 +27,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Exceptions;
 using SanteDB.Messaging.FHIR.Util;
@@ -54,10 +56,11 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create a new resource handler
         /// </summary>
-        public MedicationAdministrationResourceHandler(IRepositoryService<SubstanceAdministration> repo, 
-            ILocalizationService localizationService, 
-            IRepositoryService<EntityRelationship> entityRelationshipPersistence, 
-            IRepositoryService<ActRelationship> actRelationshipPersistence) : base(repo, localizationService)
+        public MedicationAdministrationResourceHandler(IRepositoryService<SubstanceAdministration> repo,
+            ILocalizationService localizationService,
+            IRepositoryService<EntityRelationship> entityRelationshipPersistence,
+            IRepositoryService<ActRelationship> actRelationshipPersistence,
+            IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_entityRelationshipPersistence = entityRelationshipPersistence;
             this.m_actRelationshipPersistence = actRelationshipPersistence;
@@ -141,7 +144,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 retVal.Status = MedicationAdministration.MedicationAdministrationStatusCodes.NotDone;
             }
 
-            retVal.Category = DataTypeConverter.ToFhirCodeableConceptPreferred(model.LoadProperty(o=>o.TypeConcept), "http://hl7.org/fhir/medication-admin-category");
+            retVal.Category = DataTypeConverter.ToFhirCodeableConceptPreferred(model.LoadProperty(o => o.TypeConcept), "http://hl7.org/fhir/medication-admin-category");
 
             var consumableRelationship = model.LoadCollection<ActParticipation>(nameof(Act.Participations)).FirstOrDefault(o => o.ParticipationRoleKey == ActParticipationKeys.Consumable);
             var productRelationship = model.LoadCollection<ActParticipation>(nameof(Act.Participations)).FirstOrDefault(o => o.ParticipationRoleKey == ActParticipationKeys.Product);
@@ -171,8 +174,14 @@ namespace SanteDB.Messaging.FHIR.Handlers
             }
 
             // Effective time
-            retVal.Effective = DataTypeConverter.ToPeriod(model.StartTime ?? model.ActTime, model.StopTime);
-
+            if (model.StopTime.HasValue || model.StartTime.HasValue)
+            {
+                retVal.Effective = DataTypeConverter.ToPeriod(model.StartTime ?? model.ActTime, model.StopTime);
+            }
+            else
+            {
+                retVal.Effective = DataTypeConverter.ToFhirDateTime(model.ActTime);
+            }
             // performer
             var performer = model.LoadCollection<ActParticipation>(nameof(Act.Participations)).Where(o => o.ParticipationRoleKey == ActParticipationKeys.Performer || o.ParticipationRoleKey == ActParticipationKeys.Authororiginator);
 
@@ -186,11 +195,12 @@ namespace SanteDB.Messaging.FHIR.Handlers
             {
                 Site = DataTypeConverter.ToFhirCodeableConcept(model.SiteKey),
                 Route = DataTypeConverter.ToFhirCodeableConcept(model.RouteKey),
-                Dose = DataTypeConverter.ToQuantity(model.DoseQuantity, model.DoseUnitKey, model.LoadProperty(o=>o.DoseUnit))
+                Dose = DataTypeConverter.ToQuantity(model.DoseQuantity, model.DoseUnitKey, model.LoadProperty(o => o.DoseUnit))
             };
 
-            var encounter = this.m_actRelationshipPersistence.Find(o => o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.TargetActKey == model.Key).FirstOrDefault()?.LoadProperty(o=>o.SourceEntity);
-            if (encounter != null) {
+            var encounter = this.m_actRelationshipPersistence.Find(o => o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.TargetActKey == model.Key).FirstOrDefault()?.LoadProperty(o => o.SourceEntity);
+            if (encounter != null)
+            {
                 retVal.Context = DataTypeConverter.CreateNonVersionedReference<Encounter>(encounter);
             }
 
@@ -272,7 +282,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 {
                     retVal.Participations.Add(new ActParticipation(ActParticipationKeys.Consumable, mat));
                 }
-                else if(mat is Material)
+                else if (mat is Material)
                 {
                     retVal.Participations.Add(new ActParticipation(ActParticipationKeys.Product, mat));
                 }
@@ -360,6 +370,52 @@ namespace SanteDB.Messaging.FHIR.Handlers
             return this.m_repository.Find(query);
         }
 
+        /// <inhseritdoc/>
+        public override StructureDefinition GetStructureDefinition()
+        {
+            var retVal = base.GetStructureDefinition();
+
+            retVal.ConstrainField("instantiates").NotSupported();
+            retVal.ConstrainField("partOf").NotSupported();
+            retVal.ConstrainField("medication")
+                .WithType(FHIRAllTypes.Reference, ResourceType.Medication)
+                .WithDefinition("Only direct references to the medication administered are supported.")
+                .Mapping<SubstanceAdministration>(o => o.Participations.Where(p => p.ParticipationRole.Mnemonic == "Product" || p.ParticipationRole.Mnemonic == "Consumable").FirstOrDefault().PlayerEntity);
+
+            retVal.ConstrainField("category")
+                .Mapping<SubstanceAdministration>(o => o.TypeConcept)
+                .WithDefinition("The type of administration");
+
+            retVal.ConstrainField("supportingInformation").NotSupported();
+            retVal.ConstrainField("reasonCode").NotSupported("See statusReason");
+            retVal.ConstrainField("reasonReference").NotSupported();
+            retVal.ConstrainField("request").NotSupported();
+            retVal.ConstrainField("device").NotSupported();
+            retVal.ConstrainField("note")
+                .Mapping<SubstanceAdministration>(o => o.Notes);
+            retVal.ConstrainField("eventHistory").NotSupported();
+
+            retVal.ConstrainField("performer.function").NotSupported();
+            retVal.ConstrainField("performer.actor")
+                .Mapping<SubstanceAdministration>(o => o.Participations.Where(p => p.ParticipationRole.Mnemonic == "Performer").FirstOrDefault().PlayerEntity);
+            retVal.ConstrainField("dosage").WithMinOccurs(1);
+            retVal.ConstrainField("dosage.text").NotSupported();
+            retVal.ConstrainField("dosage.site")
+                .Mapping<SubstanceAdministration>(o => o.Site);
+            retVal.ConstrainField("dosage.route")
+                .Mapping<SubstanceAdministration>(o => o.Route);
+            retVal.ConstrainField("dosage.method").NotSupported();
+            retVal.ConstrainField("dosage.dose")
+                .Mapping<SubstanceAdministration>(o => o.DoseQuantity)
+                .Mapping<SubstanceAdministration>(o => o.DoseUnit);
+            retVal.ConstrainField("dosage.rate").NotSupported();
+
+
+
+            return retVal;
+        }
 
     }
+
+
 }

@@ -19,12 +19,14 @@
  * Date: 2023-6-21
  */
 using Hl7.Fhir.Model;
+using SanteDB.Core;
 using SanteDB.Core.Diagnostics;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Roles;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -47,7 +49,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create new resource handler
         /// </summary>
-        public EncounterResourceHandler(IRepositoryService<PatientEncounter> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        public EncounterResourceHandler(IRepositoryService<PatientEncounter> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
         }
 
@@ -97,41 +99,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
             retVal.Identifier = model.LoadCollection<ActIdentifier>("Identifiers").Select(o => DataTypeConverter.ToFhirIdentifier(o)).ToList();
 
             // Map status keys
-            switch (model.StatusConceptKey.ToString().ToUpper())
-            {
-                case StatusKeyStrings.Active:
-                case StatusKeyStrings.New:
-                    switch (model.MoodConceptKey.ToString().ToUpper())
-                    {
-                        case MoodConceptKeyStrings.Eventoccurrence:
-                        case MoodConceptKeyStrings.Request:
-                            retVal.Status = Encounter.EncounterStatus.InProgress;
-                            break;
-
-                        case MoodConceptKeyStrings.Intent:
-                        case MoodConceptKeyStrings.Promise:
-                            retVal.Status = Encounter.EncounterStatus.Planned;
-                            break;
-                    }
-
-                    break;
-
-                case StatusKeyStrings.Cancelled:
-                    retVal.Status = Encounter.EncounterStatus.Cancelled;
-                    break;
-
-                case StatusKeyStrings.Nullified:
-                    retVal.Status = Encounter.EncounterStatus.EnteredInError;
-                    break;
-
-                case StatusKeyStrings.Obsolete:
-                    retVal.Status = Encounter.EncounterStatus.Unknown;
-                    break;
-
-                case StatusKeyStrings.Completed:
-                    retVal.Status = Encounter.EncounterStatus.Finished;
-                    break;
-            }
+            retVal.Status = this.MapStatus(model);
 
             if (model.StartTime.HasValue || model.StopTime.HasValue)
             {
@@ -140,6 +108,33 @@ namespace SanteDB.Messaging.FHIR.Handlers
             else
             {
                 retVal.Period = DataTypeConverter.ToPeriod(model.ActTime, model.ActTime);
+            }
+
+
+            if (model.PreviousVersionKey.HasValue)
+            {
+                var pv = this.m_repository.Get(model.Key.Value, model.PreviousVersionKey.Value);
+                retVal.StatusHistory = new List<Encounter.StatusHistoryComponent>();
+                var lastStatus = retVal.Status;
+                var lastPeriod = retVal.Period;
+                while (pv != null)
+                {
+                    var pvStatus = this.MapStatus(pv);
+                    if (pvStatus != lastStatus)
+                    {
+                        lastStatus = pvStatus;
+                        retVal.StatusHistory.Add(new Encounter.StatusHistoryComponent()
+                        {
+                            Status = pvStatus,
+                            Period = new Period(
+                                new FhirDateTime(pv.CreationTime.LesserOf(pv.ActTime ?? pv.StartTime ?? pv.ObsoletionTime ?? pv.CreationTime)), 
+                                lastPeriod.StartElement)
+                        });
+                        lastPeriod = retVal.StatusHistory.Last().Period;
+                    }
+
+                    pv = pv.PreviousVersionKey.HasValue ? this.m_repository.Get(model.Key.Value, pv.PreviousVersionKey.Value) : null;
+                }
             }
 
             retVal.ReasonCode = new List<CodeableConcept>
@@ -183,6 +178,35 @@ namespace SanteDB.Messaging.FHIR.Handlers
             return retVal;
         }
 
+        private Encounter.EncounterStatus? MapStatus(PatientEncounter model)
+        {
+            switch (model.StatusConceptKey.ToString().ToUpper())
+            {
+                case StatusKeyStrings.Active:
+                case StatusKeyStrings.New:
+                    switch (model.MoodConceptKey.ToString().ToUpper())
+                    {
+                        case MoodConceptKeyStrings.Eventoccurrence:
+                        case MoodConceptKeyStrings.Request:
+                            return Encounter.EncounterStatus.InProgress;
+                        case MoodConceptKeyStrings.Intent:
+                        case MoodConceptKeyStrings.Promise:
+                            return Encounter.EncounterStatus.Planned;
+                    }
+                    return Encounter.EncounterStatus.Unknown;
+                case StatusKeyStrings.Cancelled:
+                    return Encounter.EncounterStatus.Cancelled;
+                case StatusKeyStrings.Nullified:
+                    return Encounter.EncounterStatus.EnteredInError;
+                case StatusKeyStrings.Obsolete:
+                    return Encounter.EncounterStatus.Unknown;
+                case StatusKeyStrings.Completed:
+                    return Encounter.EncounterStatus.Finished;
+                default:
+                    return Encounter.EncounterStatus.Unknown;
+            }
+        }
+
         /// <summary>
         /// Map to model the encounter
         /// </summary>
@@ -192,7 +216,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
 
             var retVal = new PatientEncounter
             {
-                TypeConcept = DataTypeConverter.ToConcept(resource.Class, "http://santedb.org/conceptset/v3-ActEncounterCode"),
+                TypeConcept = DataTypeConverter.ToConcept(resource.Class, "http://terminology.hl7.org/CodeSystem/v3-ActCode"),
                 Notes = DataTypeConverter.ToNote<ActNote>(resource.Text),
                 Identifiers = resource.Identifier.Select(DataTypeConverter.ToActIdentifier).ToList(),
                 Key = Guid.NewGuid(),

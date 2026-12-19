@@ -205,7 +205,7 @@ namespace SanteDB.Messaging.FHIR.Test
 
             var encounter = new Encounter()
             {
-                Class = new Coding("http://santedb.org/conceptset/v3-ActEncounterCode", "HH"),
+                Class = new Coding("http://terminology.hl7.org/CodeSystem/v3-ActCode", "HH"),
                 Status = Encounter.EncounterStatus.Finished,
                 Period = new Period
                 {
@@ -241,7 +241,7 @@ namespace SanteDB.Messaging.FHIR.Test
             Assert.NotNull(createdEncounter);
 
             createdEncounter.Status = Encounter.EncounterStatus.Cancelled;
-            createdEncounter.Class = new Coding("http://santedb.org/conceptset/v3-ActEncounterCode", "FLD");
+            createdEncounter.Class = new Coding("http://terminology.hl7.org/CodeSystem/v3-ActCode", "FLD");
 
             Resource actual;
 

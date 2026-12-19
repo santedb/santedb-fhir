@@ -25,6 +25,7 @@ using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -55,7 +56,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
             ILocalizationService localizationService,
             IRepositoryService<Material> materialService,
             IRepositoryService<ManufacturedMaterial> manufactedMaterialService,
-            IRepositoryService<ActRelationship> actRelationshipRepository) : base(repo, localizationService)
+            IRepositoryService<ActRelationship> actRelationshipRepository, 
+            IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_materialRepository = materialService;
             this.m_manufacturedMaterialRepository = manufactedMaterialService;
@@ -474,7 +476,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 .Mapping<SubstanceAdministration>(o => o.Protocols.FirstOrDefault().Protocol.Name);
             retVal.ConstrainField("protocolApplied.doseNumber[x]")
                 .WithDefinition("Must be a recognized step ID")
-                .WithType(FHIRAllTypes.DateTime)
+                .WithType(FHIRAllTypes.Integer)
                 .Mapping<SubstanceAdministration>(o => o.SequenceId)
                 .Mapping<SubstanceAdministration>(o => o.Protocols.First().Sequence);
 

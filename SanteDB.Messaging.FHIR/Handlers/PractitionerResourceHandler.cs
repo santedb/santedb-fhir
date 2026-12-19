@@ -25,6 +25,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Model.Roles;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -50,7 +51,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create a new resource handler
         /// </summary>
-        public PractitionerResourceHandler(IRepositoryService<Core.Model.Entities.Person> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        public PractitionerResourceHandler(IRepositoryService<Core.Model.Entities.Person> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
 
         }
@@ -119,6 +120,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
             // Birthdate
             retVal.BirthDateElement = DataTypeConverter.ToFhirDate(provider?.DateOfBirth ?? model.DateOfBirth);
 
+            retVal.GenderElement = DataTypeConverter.ToFhirCode<AdministrativeGender>(model.GenderConceptKey);
+
             var photo = (provider?.LoadProperty(o => o.Extensions) ?? model.LoadProperty(o => o.Extensions))?.FirstOrDefault(o => o.ExtensionTypeKey == ExtensionTypeKeys.JpegPhotoExtension);
             if (photo != null)
             {
@@ -179,6 +182,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
             // Organization
             retVal.Addresses = resource.Address.Select(DataTypeConverter.ToEntityAddress).ToList();
             retVal.Notes = DataTypeConverter.ToNote<EntityNote>(resource.Text);
+
 
             // TODO: Extensions
             retVal.Identifiers = resource.Identifier.Select(DataTypeConverter.ToEntityIdentifier).ToList();

@@ -28,6 +28,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -50,7 +51,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Type concepts
         /// </summary>
-        public AllergyIntoleranceResourceHandler(IRepositoryService<CodedObservation> repo, IRepositoryService<Concept> conceptRepo, ILocalizationService localizationService) : base(repo, localizationService)
+        public AllergyIntoleranceResourceHandler(IRepositoryService<CodedObservation> repo, IRepositoryService<Concept> conceptRepo, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_typeConcepts = conceptRepo.Find(o => o.ConceptSets.Any(cs => cs.Mnemonic == "AllergyIntoleranceCode")).Select(o => o.Key.Value).ToList();
         }
@@ -75,42 +76,46 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 retVal.Identifier = model.LoadCollection<ActIdentifier>(nameof(model.Identifiers)).Select(DataTypeConverter.ToFhirIdentifier).ToList();
 
 
-                string status = null;
-                if (model.StatusConceptKey == StatusKeys.Active)
-                {
-                    status = "active";
-                }
-                else if (model.StatusConceptKey == StatusKeys.Completed)
-                {
-                    status = "resolved";
-                }
-                else if (model.StatusConceptKey == StatusKeys.Inactive || model.StatusConceptKey == StatusKeys.Obsolete)
-                {
-                    status = "inactive";
-                }
+                var conditionClinicalStatus = model.LoadProperty(o => o.Relationships).Where(r => r.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent).FirstOrDefault(c => c.LoadProperty(r => r.TargetAct).TypeConceptKey == ObservationTypeKeys.ClinicalStatus);
+                var observationVerificationStatus = model.Relationships.Where(r => r.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent).FirstOrDefault(c => c.LoadProperty(r => r.TargetAct).TypeConceptKey == ObservationTypeKeys.VerificationStatus);
 
                 if (model.StatusConceptKey == StatusKeys.Nullified)
                 {
-                    retVal.VerificationStatus = new CodeableConcept("http://hl7.org/fhir/ValueSet/allergyintolerance-verification", "entered-in-error");
+                    retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
+                    retVal.VerificationStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-ver-status", "entered-in-error");
                 }
-                else if (null != status)
+                else if (conditionClinicalStatus.TargetAct is CodedObservation cobs)
                 {
-                    retVal.ClinicalStatus = new CodeableConcept("http://hl7.org/fhir/ValueSet/allergyintolerance-clinical", status);
+                    retVal.ClinicalStatus = DataTypeConverter.ToFhirCodeableConcept(cobs.ValueKey, "http://terminology.hl7.org/CodeSystem/condition-clinical");
+                }
+                // Legacy: Base the status off the status of the condition
+                else if (model.StatusConceptKey == StatusKeys.Active)
+                {
+                    retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "active");
+                }
+                else if (model.StatusConceptKey == StatusKeys.Completed)
+                {
+                    retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "resolved");
+                }
+                else if (StatusKeys.InactiveStates.Contains(model.StatusConceptKey.Value))
+                {
+                    retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
+                }
+                else if (model.StatusConceptKey == StatusKeys.Obsolete)
+                {
+                    retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
                 }
 
-                if (model.StartTime.HasValue || model.StopTime.HasValue)
+                if (observationVerificationStatus.TargetAct is CodedObservation vobs &&
+                    retVal.VerificationStatus != null)
                 {
-                    retVal.Onset = new Period
-                    {
-                        StartElement = model.StartTime.HasValue ? DataTypeConverter.ToFhirDateTime(model.StartTime) : null,
-                        EndElement = model.StopTime.HasValue ? DataTypeConverter.ToFhirDateTime(model.StopTime) : null
-                    };
-                }
-                else
-                {
-                    retVal.Onset = DataTypeConverter.ToFhirDateTime(model.ActTime);
+                    retVal.VerificationStatus = DataTypeConverter.ToFhirCodeableConcept(vobs.ValueKey, "http://terminology.hl7.org/CodeSystem/condition-ver-status");
                 }
 
+                var onset = model.LoadProperty(o => o.Relationships).Find(ar => ar.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && ar.LoadProperty(p => p.TargetAct).TypeConceptKey == ObservationTypeKeys.DateOfOnset)?.LoadProperty(o => o.TargetAct) as DateObservation;
+
+                var onsetDate = onset?.Value ?? model.StartTime ?? model.ActTime;
+                retVal.Onset = DataTypeConverter.ToFhirDateTime(onsetDate);
                 retVal.RecordedDateElement = DataTypeConverter.ToFhirDateTime(model.CreationTime);
 
                 var participations = model.LoadCollection<ActParticipation>(nameof(model.Participations));
@@ -122,11 +127,15 @@ namespace SanteDB.Messaging.FHIR.Handlers
                     retVal.Patient = DataTypeConverter.CreateNonVersionedReference<Patient>(recordtarget.LoadProperty<Entity>(nameof(recordtarget.PlayerEntity)));
                 }
 
-                var asserter = participations.FirstOrDefault(p => p.ParticipationRoleKey == ActParticipationKeys.Authororiginator);
+                var asserter = participations.FirstOrDefault(p => p.ParticipationRoleKey == ActParticipationKeys.Verifier)?.LoadProperty(o=>o.PlayerEntity);
 
-                if (null != asserter)
+                if (asserter is UserEntity || asserter is Core.Model.Roles.Provider)
                 {
-                    retVal.Asserter = DataTypeConverter.CreateNonVersionedReference<Practitioner>(asserter.LoadProperty<Entity>(nameof(asserter.PlayerEntity)));
+                    retVal.Asserter = DataTypeConverter.CreateNonVersionedReference<Practitioner>(asserter);
+                }
+                else if (asserter is Core.Model.Roles.Patient)
+                {
+                    retVal.Asserter = DataTypeConverter.CreateNonVersionedReference<Patient>(asserter);
                 }
 
                 if (model.TypeConceptKey == IntoleranceObservationTypeKeys.OtherIntolerance)
@@ -170,7 +179,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 }
 
                 var author = model.LoadProperty(o => o.Participations).FirstOrDefault(p => p.ParticipationRoleKey == ActParticipationKeys.Authororiginator);
-                if (author != null) {
+                if (author != null)
+                {
                     retVal.Recorder = DataTypeConverter.CreateNonVersionedReference<Practitioner>(author.PlayerEntityKey);
                 }
 
@@ -178,7 +188,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
 
 
                 var encounter = actrelationshipservice.Query(o => o.TargetActKey == model.Key && o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.SourceEntity.ClassConceptKey == ActClassKeys.Encounter, AuthenticationContext.SystemPrincipal).Select(o => o.SourceEntityKey).FirstOrDefault();
-                if(encounter.HasValue)
+                if (encounter.HasValue)
                 {
                     retVal.Encounter = DataTypeConverter.CreateNonVersionedReference<Encounter>(encounter);
                 }
@@ -245,12 +255,12 @@ namespace SanteDB.Messaging.FHIR.Handlers
             {
                 key = Guid.NewGuid();
             }
-            else 
+            else
             {
                 foreach (var vid in retVal.Identifiers.Where(i => i.LoadProperty(o => o.IdentityDomain).IsUnique))
                 {
                     var existingKey = this.QueryInternal(o => o.Identifiers.Where(i => i.IdentityDomainKey == vid.IdentityDomainKey).Any(i => i.Value == vid.Value)).Select(o => o.Key).FirstOrDefault();
-                    if(existingKey.HasValue)
+                    if (existingKey.HasValue)
                     {
                         key = existingKey.Value;
                         break;
@@ -432,11 +442,13 @@ namespace SanteDB.Messaging.FHIR.Handlers
             {
                 TypeRestfulInteraction.Read,
                 TypeRestfulInteraction.Vread,
-                TypeRestfulInteraction.Update,
                 TypeRestfulInteraction.Delete,
                 TypeRestfulInteraction.HistoryInstance,
                 TypeRestfulInteraction.HistoryType,
+#if DEBUG
                 TypeRestfulInteraction.Create,
+                TypeRestfulInteraction.Update,
+#endif
                 TypeRestfulInteraction.SearchType
             }.Select(o => new ResourceInteractionComponent() { Code = o });
         }
@@ -485,7 +497,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
 
             retVal.ConstrainField("asserter")
                 .WithType(FHIRAllTypes.Reference, ResourceType.Practitioner)
-                .Mapping<CodedObservation>(o => o.Participations.Where(p => p.ParticipationRole.Mnemonic == nameof(ActParticipationKeys.Authororiginator)).FirstOrDefault().PlayerEntity);
+                .Mapping<CodedObservation>(o => o.Participations.Where(p => p.ParticipationRole.Mnemonic == nameof(ActParticipationKeys.Verifier)).FirstOrDefault().PlayerEntity);
 
             retVal.ConstrainField("type")
                 .WithDefinition("When the `TypeConcept` is `DINT`,`FINT`,`EINT` this is fixed to `intolerance` when `DALG`,`FALG`,`EALG` then `allergy`")
@@ -512,7 +524,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 .Mapping<CodedObservation>(o => (o.Relationships.Where(e => e.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasManifestation) && e.TargetAct.TypeConcept.Mnemonic == nameof(ObservationTypeKeys.Symptom)).FirstOrDefault().TargetAct as CodedObservation).Value);
 
             retVal.ConstrainField("reaction.severity")
-                .Mapping<CodedObservation>(o => (o.Relationships.Where(e => e.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasManifestation) && e.TargetAct.TypeConcept.Mnemonic == nameof(ObservationTypeKeys.Symptom)).FirstOrDefault().TargetAct.Relationships.Where(r=>r.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasComponent) && r.TargetAct.TypeConcept.Mnemonic == nameof(ObservationTypeKeys.Severity)).FirstOrDefault().TargetAct as CodedObservation).Value);
+                .Mapping<CodedObservation>(o => (o.Relationships.Where(e => e.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasManifestation) && e.TargetAct.TypeConcept.Mnemonic == nameof(ObservationTypeKeys.Symptom)).FirstOrDefault().TargetAct.Relationships.Where(r => r.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasComponent) && r.TargetAct.TypeConcept.Mnemonic == nameof(ObservationTypeKeys.Severity)).FirstOrDefault().TargetAct as CodedObservation).Value);
 
             retVal.ConstrainField("code")
                 .Mapping<CodedObservation>(o => o.Value);
@@ -526,7 +538,6 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 .WithDefinition("Encounter may not be present on reported allergies or intolerances")
                 .Mapping<CodedObservation>(o => o.Relationships.Where(r => r.RelationshipType.Mnemonic == nameof(ActRelationshipTypeKeys.HasComponent) && r.SourceEntity.ClassConcept.Mnemonic == nameof(ActClassKeys.Encounter)).FirstOrDefault().SourceEntity as PatientEncounter);
 
-            retVal.ConstrainField("asserter").NotSupported();
             retVal.ConstrainField("lastOccurrence").NotSupported();
 
             retVal.ConstrainField("note")

@@ -27,6 +27,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -49,7 +50,7 @@ namespace SanteDB.Messaging.FHIR.Handlers
         /// <summary>
         /// Create new resource handler
         /// </summary>
-        public ConditionResourceHandler(IRepositoryService<CodedObservation> repo, IRepositoryService<ActRelationship> actRelationship, ILocalizationService localizationService) : base(repo, localizationService)
+        public ConditionResourceHandler(IRepositoryService<CodedObservation> repo, IRepositoryService<ActRelationship> actRelationship, ILocalizationService localizationService, IPolicyEnforcementService pepService) : base(repo, localizationService, pepService)
         {
             this.m_actRelationship = actRelationship;
         }
@@ -74,8 +75,10 @@ namespace SanteDB.Messaging.FHIR.Handlers
         {
             return new[]
             {
+#if DEBUG
                 TypeRestfulInteraction.Create,
                 TypeRestfulInteraction.Update,
+#endif
                 TypeRestfulInteraction.HistoryInstance,
                 TypeRestfulInteraction.Read,
                 TypeRestfulInteraction.SearchType,
@@ -102,8 +105,21 @@ namespace SanteDB.Messaging.FHIR.Handlers
 
             retVal.Identifier = model.LoadCollection<ActIdentifier>("Identifiers").Select(DataTypeConverter.ToFhirIdentifier).ToList();
 
-            // Clinical status of the condition
-            if (model.StatusConceptKey == StatusKeys.Active)
+            var conditionClinicalStatus = model.LoadProperty(o => o.Relationships).Where(r => r.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent).FirstOrDefault(c => c.LoadProperty(r => r.TargetAct).TypeConceptKey == ObservationTypeKeys.ClinicalStatus);
+            var observationVerificationStatus = model.Relationships.Where(r => r.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent).FirstOrDefault(c => c.LoadProperty(r => r.TargetAct).TypeConceptKey == ObservationTypeKeys.VerificationStatus);
+
+            
+            if (model.StatusConceptKey == StatusKeys.Nullified)
+            {
+                retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
+                retVal.VerificationStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-ver-status", "entered-in-error");
+            }
+            else if (conditionClinicalStatus.TargetAct is CodedObservation cobs)
+            {
+                retVal.ClinicalStatus = DataTypeConverter.ToFhirCodeableConcept(cobs.ValueKey, "http://terminology.hl7.org/CodeSystem/condition-clinical");
+            }
+            // Legacy: Base the status off the status of the condition
+            else if (model.StatusConceptKey == StatusKeys.Active)
             {
                 retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "active");
             }
@@ -115,13 +131,15 @@ namespace SanteDB.Messaging.FHIR.Handlers
             {
                 retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
             }
-            else if (model.StatusConceptKey == StatusKeys.Nullified)
-            {
-                retVal.VerificationStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "entered-in-error");
-            }
             else if (model.StatusConceptKey == StatusKeys.Obsolete)
             {
                 retVal.ClinicalStatus = new CodeableConcept("http://terminology.hl7.org/CodeSystem/condition-clinical", "inactive");
+            }
+
+            if(observationVerificationStatus.TargetAct is CodedObservation vobs && 
+                retVal.VerificationStatus != null)
+            {
+                retVal.VerificationStatus = DataTypeConverter.ToFhirCodeableConcept(vobs.ValueKey, "http://terminology.hl7.org/CodeSystem/condition-ver-status");
             }
 
             // Category
@@ -168,7 +186,9 @@ namespace SanteDB.Messaging.FHIR.Handlers
             }
 
             // body sites?
-            var sites = model.Relationships.Where(o => o.SourceEntityKey == model.Key && o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.TargetAct.TypeConceptKey == ObservationTypeKeys.FindingSite);
+            var sites = model.Relationships.Where(o => o.SourceEntityKey == model.Key && o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.TargetAct.TypeConceptKey == ObservationTypeKeys.FindingSite) ??
+                subjectObservation?.Relationships.Where(o => o.SourceEntityKey == model.Key && o.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && o.TargetAct.TypeConceptKey == ObservationTypeKeys.FindingSite);
+            
             retVal.BodySite = sites.ToArray().Select(o => DataTypeConverter.ToFhirCodeableConcept((o.LoadProperty(t => t.TargetAct) as CodedObservation).ValueKey)).ToList();
 
             // Subject
@@ -225,6 +245,18 @@ namespace SanteDB.Messaging.FHIR.Handlers
                     Detail = new List<ResourceReference>() { DataTypeConverter.CreateNonVersionedReference<Hl7.Fhir.Model.Observation>(o.Key) }
                 }).ToList();
             }
+
+            // Onset / resolution?
+            var onset = this.m_actRelationship.Find(ar => (ar.SourceEntityKey == model.Key || ar.SourceEntityKey == subjectObservation.Key) && ar.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && ar.TargetAct.TypeConceptKey == ObservationTypeKeys.DateOfOnset).FirstOrDefault()?.LoadProperty(o=>o.TargetAct) as DateObservation;
+            var resolution = this.m_actRelationship.Find(ar => (ar.SourceEntityKey == model.Key || ar.SourceEntityKey == subjectObservation.Key) && ar.RelationshipTypeKey == ActRelationshipTypeKeys.HasComponent && ar.TargetAct.TypeConceptKey == ObservationTypeKeys.DateOfResolution).FirstOrDefault()?.LoadProperty(o => o.TargetAct) as DateObservation;
+
+            var onsetDate = onset?.Value ?? model.StartTime;
+            var resolutionDate = resolution?.Value ?? model.StopTime;
+
+            retVal.Onset = onsetDate.HasValue ? new FhirDateTime(onsetDate.Value) : null;
+            retVal.Abatement = resolutionDate.HasValue ? new FhirDateTime(resolutionDate.Value) : null;
+
+            retVal.Note = model.LoadProperty(o => o.Notes).Select(n => DataTypeConverter.ToAnnotation(n)).ToList();
 
             return retVal;
         }
@@ -364,6 +396,12 @@ namespace SanteDB.Messaging.FHIR.Handlers
             query = Expression.Lambda<Func<CodedObservation, bool>>(Expression.AndAlso(query.Body, anyRef), query.Parameters);
 
             return base.QueryInternal(query, fhirParameters, hdsiParameters);
+        }
+
+        /// <inheritdoc/>
+        public override StructureDefinition GetStructureDefinition()
+        {
+            return base.GetStructureDefinition();
         }
     }
 }

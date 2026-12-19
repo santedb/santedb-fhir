@@ -415,7 +415,7 @@ namespace SanteDB.Messaging.FHIR.Util
             var map = s_map.Map.FirstOrDefault(o => resourceType.HasValue ? resourceType.Value == o.Resource : !o.ResourceSpecified);
 
             // Is there a query restriction on this parameter type?
-            if(map.QueryRestriction?.Validate(fhirQuery) == false)
+            if(map?.QueryRestriction?.Validate(fhirQuery) == false)
             {
                 throw new FhirException(System.Net.HttpStatusCode.BadRequest, OperationOutcome.IssueType.Security, FhirErrorMessages.QueryDoesNotMeetRequirements);
             } 

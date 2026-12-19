@@ -30,6 +30,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Query;
 using SanteDB.Core.Security;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Annotation;
 using SanteDB.Messaging.FHIR.Exceptions;
@@ -77,7 +78,8 @@ namespace SanteDB.Messaging.FHIR.Handlers
             IRepositoryService<EntityRelationship> repo,
             IRepositoryService<Concept> conceptRepository,
             ILocalizationService localizationService,
-            IDataManagementPattern dataManagementPattern = null) : base(repo, localizationService)
+            IPolicyEnforcementService pepService,
+            IDataManagementPattern dataManagementPattern = null) : base(repo, localizationService, pepService)
         {
             this.m_relatedPersons = conceptRepository.Find(x => x.ConceptSets.Any(c => c.Key == FAMILY_MEMBER_CONCEPT_SET)).Select(c => c.Key.Value).ToList();
             this.m_patientRepository = patientRepository;
@@ -117,6 +119,22 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 CapabilityStatement.TypeRestfulInteraction.Read,
                 CapabilityStatement.TypeRestfulInteraction.SearchType
             }.Select(o => new CapabilityStatement.ResourceInteractionComponent() { Code = o });
+
+        /// <inheritdoc/>
+        public override StructureDefinition GetStructureDefinition()
+        {
+            var retVal = base.GetStructureDefinition();
+
+            retVal.ConstrainField("relationship")
+                .WithMinOccurs(1)
+                .WithMaxOccurs("1")
+                .WithValueSetBinding("http://terminology.hl7.org/CodeSystem/v2-0131", BindingStrength.Preferred)
+                .WithDefinition("Must be drawn from the subset of relationship codes which indicate familial relation");
+            retVal.ConstrainField("patient")
+                .WithDefinition("Must be a patient registered on this CDR");
+
+            return retVal;
+        }
 
         /// <summary>
         /// Get reverse includes

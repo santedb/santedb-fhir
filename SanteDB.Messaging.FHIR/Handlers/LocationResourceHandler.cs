@@ -24,6 +24,7 @@ using SanteDB.Core.i18n;
 using SanteDB.Core.Model.Constants;
 using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
+using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
 using SanteDB.Messaging.FHIR.Util;
 using System;
@@ -40,13 +41,14 @@ namespace SanteDB.Messaging.FHIR.Handlers
     {
 
         private readonly Tracer m_tracer = Tracer.GetTracer(typeof(LocationResourceHandler));
+        private readonly IRepositoryService<EntityRelationship> m_entityRelationshipService;
 
         /// <summary>
-		/// Create new resource handler
-		/// </summary>
-        public LocationResourceHandler(IRepositoryService<Place> repo, ILocalizationService localizationService) : base(repo, localizationService)
+        /// Create new resource handler
+        /// </summary>
+        public LocationResourceHandler(IRepositoryService<Place> repo, ILocalizationService localizationService, IPolicyEnforcementService pepService, IRepositoryService<EntityRelationship> entityRelationshipRepository) : base(repo, localizationService, pepService)
         {
-
+            this.m_entityRelationshipService = entityRelationshipRepository;
         }
 
         /// <summary>
@@ -116,8 +118,14 @@ namespace SanteDB.Messaging.FHIR.Handlers
                 };
             }
 
+            var managingOrg = this.m_entityRelationshipService.Find(o => o.RelationshipTypeKey == EntityRelationshipTypeKeys.MaintainedEntity && o.TargetEntityKey == model.Key).FirstOrDefault();
+            if(managingOrg != null)
+            {
+                retVal.ManagingOrganization = DataTypeConverter.CreateNonVersionedReference<Hl7.Fhir.Model.Organization>(managingOrg.SourceEntityKey.Value);
+            }
 
-
+            var services = model.LoadProperty(o => o.Services);
+            // TODO: Map the service schedule
             return retVal;
         }
 
