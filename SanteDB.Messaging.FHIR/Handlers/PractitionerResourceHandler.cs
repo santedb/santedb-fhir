@@ -18,6 +18,7 @@
  * User: fyfej
  * Date: 2023-6-21
  */
+using DocumentFormat.OpenXml.EMMA;
 using Hl7.Fhir.Model;
 using SanteDB.Core.Model.Acts;
 using SanteDB.Core.Model.Constants;
@@ -120,7 +121,11 @@ namespace SanteDB.Messaging.FHIR.Handlers
             // Birthdate
             retVal.BirthDateElement = DataTypeConverter.ToFhirDate(provider?.DateOfBirth ?? model.DateOfBirth);
 
-            retVal.GenderElement = DataTypeConverter.ToFhirCode<AdministrativeGender>(model.GenderConceptKey);
+
+            if (model.GenderConceptKey.HasValue && !NullReasonKeys.MissingInformation.Contains(model.GenderConceptKey.Value))
+            {
+                retVal.Gender = DataTypeConverter.ToFhirEnumeration<AdministrativeGender>(model.GenderConceptKey, FhirConstants.CodeSystem_AdministrativeGender, true);
+            }
 
             var photo = (provider?.LoadProperty(o => o.Extensions) ?? model.LoadProperty(o => o.Extensions))?.FirstOrDefault(o => o.ExtensionTypeKey == ExtensionTypeKeys.JpegPhotoExtension);
             if (photo != null)
@@ -190,7 +195,9 @@ namespace SanteDB.Messaging.FHIR.Handlers
             retVal.StatusConceptKey = !resource.Active.HasValue || resource.Active == true ? StatusKeys.Active : StatusKeys.Inactive;
             retVal.Telecoms = resource.Telecom.Select(DataTypeConverter.ToEntityTelecomAddress).ToList();
             retVal.LoadProperty(o => o.Extensions).AddRange(resource.Extension.Select(o => DataTypeConverter.ToEntityExtension(o, retVal, false)).Concat(resource.ModifierExtension.Select(o => DataTypeConverter.ToEntityExtension(o, retVal, true))).OfType<EntityExtension>());
-            retVal.GenderConceptKey = resource.Gender == null ? NullReasonKeys.Unknown : DataTypeConverter.ToConcept(new Coding("http://hl7.org/fhir/administrative-gender", Hl7.Fhir.Utility.EnumUtility.GetLiteral(resource.Gender)))?.Key;
+
+
+            retVal.GenderConceptKey = resource.Gender == null ? null : DataTypeConverter.ToConcept(new Coding(FhirConstants.CodeSystem_AdministrativeGender, Hl7.Fhir.Utility.EnumUtility.GetLiteral(resource.Gender)))?.Key;
             retVal.DateOfBirthXml = resource.BirthDate;
             retVal.DateOfBirthPrecision = DatePrecision.Day;
             retVal.LanguageCommunication = resource.Communication.Select(c => DataTypeConverter.ToLanguageCommunication(c, false)).ToList();
